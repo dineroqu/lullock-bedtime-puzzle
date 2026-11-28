@@ -23,8 +23,23 @@ export function createPuzzle(seed) {
     ringOffset: (i * 137.5 + rand() * 40) % 360,
     settled: false,
   }));
+  // The night never opens with a star already home: re-roll the opening
+  // angle (still from the seeded stream, so a seed replays the same sky)
+  // until no star sits within lock tolerance of its slot, so the first
+  // settle always takes a turn of the ring. Capped so a pathological
+  // seed can never spin here; the cap is far past the odds of needing it.
+  let angle = rand() * 360;
+  const withinLock = (a) =>
+    stars.some(
+      (star) =>
+        Math.abs(wrapDegrees((a + star.ringOffset) % 360 - star.slotAngle)) <=
+        LULLOCK_CONFIG.lockToleranceDeg,
+    );
+  for (let tries = 0; tries < 64 && withinLock(angle); tries++) {
+    angle = rand() * 360;
+  }
   const state = {
-    angle: rand() * 360,
+    angle,
     drift: LULLOCK_CONFIG.driftDegPerSec,
     stars,
     settledCount: 0,
